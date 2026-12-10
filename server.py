@@ -26,7 +26,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from pathlib import Path
 
 import flow_bridge
 
@@ -351,6 +352,40 @@ def teardown():
     with store.lock:
         store.reset()
     return {"ok": True, "wiped_at": _now_iso()}
+
+
+# --------------------------------------------------------------------------- #
+# GET /bot — browser playground for the endpoints above (no effect on the judge contract)
+# --------------------------------------------------------------------------- #
+
+_HERE = Path(__file__).resolve().parent
+_UI_FILE = _HERE / "static" / "bot.html"
+_DATASET = _HERE / "dataset"
+
+
+@app.get("/bot", include_in_schema=False)
+def bot_ui():
+    return FileResponse(_UI_FILE, media_type="text/html")
+
+
+@app.get("/bot/dataset", include_in_schema=False)
+def bot_dataset():
+    """Seed data for the playground's scenario picker."""
+    def load(name: str, key: str) -> list:
+        try:
+            return json.loads((_DATASET / name).read_text(encoding="utf-8")).get(key, [])
+        except Exception:  # noqa: BLE001
+            return []
+    cats = []
+    for f in sorted((_DATASET / "categories").glob("*.json")):
+        try:
+            cats.append(json.loads(f.read_text(encoding="utf-8")))
+        except Exception:  # noqa: BLE001
+            pass
+    return {"categories": cats,
+            "merchants": load("merchants_seed.json", "merchants"),
+            "customers": load("customers_seed.json", "customers"),
+            "triggers": load("triggers_seed.json", "triggers")}
 
 
 @app.exception_handler(Exception)

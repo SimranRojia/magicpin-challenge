@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vera bot playground</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1b1f24; --muted: #6a7380; --line: #e3e6ea;
+    --accent: #5b3df5; --accent-ink: #fff; --ok: #12805c; --warn: #b26a00; --bad: #c62828;
+    --vera: #ece8ff; --them: #e7f6ee; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111317; --panel:#1a1d23; --ink:#e7e9ed; --muted:#9aa3ae; --line:#2b3038;
+            --vera:#2a2547; --them:#1d3328; --accent:#8c78ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:16px; margin:0 8px 0 0; }
+  header input { width:320px; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .pill.ok { color:var(--ok); border-color:var(--ok); } .pill.bad { color:var(--bad); border-color:var(--bad); }
+  .spacer { flex:1; }
+  main { display:grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); gap:16px; padding:16px 18px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:16px; }
+  section h2 { font-size:14px; margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+  section h2 .n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--accent); color:var(--accent-ink); font-size:12px; }
+  label { font-size:12px; color:var(--muted); display:block; margin-bottom:4px; }
+  input, select, textarea { font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  select { max-width:100%; }
+  textarea { width:100%; font-family:var(--mono); font-size:12px; min-height:220px; resize:vertical; }
+  button { font:inherit; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  button.danger { color:var(--bad); border-color:var(--bad); }
+  button:disabled { opacity:.55; cursor:default; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:end; margin-bottom:10px; }
+  .grow { flex:1; min-width:180px; }
+  .tabs { display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap; }
+  .tabs button { font-size:12px; padding:4px 10px; }
+  .tabs button.on { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  .tabs .st { font-size:11px; margin-left:4px; }
+  .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .results { font-size:12px; font-family:var(--mono); margin-top:8px; }
+  .results div { padding:2px 0; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .action { border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:10px; }
+  .action .meta { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .action .body { white-space:pre-wrap; }
+  .action .why { font-size:12px; color:var(--muted); margin-top:6px; font-style:italic; }
+  .chat { height:440px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:10px; background:var(--bg); display:flex; flex-direction:column; gap:8px; }
+  .bubble { max-width:85%; padding:8px 10px; border-radius:10px; white-space:pre-wrap; }
+  .bubble.vera { background:var(--vera); align-self:flex-start; border-bottom-left-radius:2px; }
+  .bubble.them { background:var(--them); align-self:flex-end; border-bottom-right-radius:2px; }
+  .bubble .who { font-size:11px; color:var(--muted); margin-bottom:2px; }
+  .bubble .why { font-size:11px; color:var(--muted); margin-top:4px; font-style:italic; }
+  .sys { align-self:center; font-size:12px; color:var(--muted); background:var(--panel); border:1px dashed var(--line); border-radius:99px; padding:3px 10px; text-align:center; max-width:92%; }
+  .empty { color:var(--muted); margin:auto; text-align:center; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .chips button { font-size:12px; padding:3px 9px; border-radius:99px; }
+  .composer { display:flex; gap:8px; }
+  .composer input { flex:1; }
+  details.log { margin:0 18px 18px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+  details.log summary { cursor:pointer; font-weight:600; }
+  .logitem { border-top:1px solid var(--line); padding:6px 0; font-family:var(--mono); font-size:12px; }
+  .logitem pre { margin:4px 0 0; white-space:pre-wrap; word-break:break-word; max-height:240px; overflow:auto; background:var(--bg); padding:6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vera bot playground</h1>
+  <input id="base" placeholder="Bot base URL" title="Base URL of the bot (same origin by default)">
+  <button id="btnHealth">Check</button>
+  <span id="health" class="pill">not checked</span>
+  <span id="meta" class="pill" hidden></span>
+  <span class="spacer"></span>
+  <button id="btnTeardown" class="danger" title="POST /v1/teardown: wipes ALL contexts and conversations on the bot">Teardown…</button>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2><span class="n">1</span> Context <code>POST /v1/context</code></h2>
+      <div class="row">
+        <div class="grow">
+          <label for="scenario">Scenario (seed trigger, with its merchant, category and customer)</label>
+          <select id="scenario" style="width:100%"><option>Loading seed data…</option></select>
+        </div>
+      </div>
+      <div class="row">
+        <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:13px">
+          <input type="checkbox" id="sandbox" checked> Sandbox ids
+        </label>
+        <span class="note" style="margin:0">Prefixes ids and suppression keys with a session tag so playground data never collides with other traffic on the bot.</span>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <textarea id="editor" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="btnPush">Push all contexts</button>
+        <button id="btnPushOne">Push this one</button>
+        <span class="note" style="margin:0">Each push uses a fresh, higher version, so it replaces the stored copy instead of hitting 409.</span>
+      </div>
+      <div class="results" id="pushResults"></div>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span> Tick <code>POST /v1/tick</code></h2>
+      <div class="row">
+        <div>
+          <label for="now">Simulated "now"</label>
+          <input id="now" type="datetime-local" step="1">
+        </div>
+        <div class="grow">
+          <label for="trigIds">available_triggers (comma separated)</label>
+          <input id="trigIds" style="width:100%">
+        </div>
+        <button class="primary" id="btnTick">Run tick</button>
+      </div>
+      <div id="tickOut"><p class="note">Push the contexts, then run a tick. Each action the bot sends opens a conversation in the chat.</p></div>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2><span class="n">3</span> Conversation <code>POST /v1/reply</code></h2>
+      <div class="row">
+        <div class="grow">
+          <label for="conv">Conversation</label>
+          <select id="conv" style="width:100%"><option value="">No conversations yet</option></select>
+        </div>
+        <button id="btnNewConv" title="Start a conversation the bot didn't open (it adopts unknown conversation ids)">New blank</button>
+      </div>
+      <div class="chat" id="chat"><div class="empty">Run a tick to start a conversation,<br>or click “New blank” to chat directly.</div></div>
+      <div class="chips" id="chips"></div>
+      <div class="composer">
+        <select id="fromRole"><option value="merchant">merchant</option><option value="customer">customer</option></select>
+        <input id="msg" placeholder="Type the merchant's (or customer's) reply…" autocomplete="off">
+        <button class="primary" id="btnSend">Send</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<details class="log" id="logBox">
+  <summary>Request log (<span id="logCount">0</span>)</summary>
+  <div id="log"></div>
+</details>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const SCOPES = ["category", "merchant", "customer", "trigger"];
+  let TAG = "";
+  const newTag = () => (TAG = "ui" + Math.random().toString(36).slice(2, 7));
+  const QUICK = [
+    "Yes please, send it",
+    "Kitna lagega? What's the cost?",
+    "Not now, busy this week",
+    "Thank you for contacting us! Our team will respond shortly.",
+    "Stop messaging me",
+  ];
+
+  let seed = null;
+  let editors = {};            // scope -> JSON text (null = not part of scenario)
+  let activeTab = "trigger";
+  let pushState = {};          // scope -> "ok" | "err"
+  const convs = new Map();     // conversation_id -> {merchant_id, customer_id, turns:[], ended}
+
+  // ---------- http ----------
+  const base = () => ($("base").value.trim() || location.origin).replace(/\/+$/, "");
+  let logN = 0;
+  async function call(method, path, body) {
+    const t0 = performance.now();
+    let status = 0, data;
+    try {
+      const r = await fetch(base() + path, {
+        method, headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      status = r.status;
+      const txt = await r.text();
+      try { data = JSON.parse(txt); } catch { data = txt; }
+    } catch (e) {
+      data = { network_error: String(e) };
+    }
+    const ms = Math.round(performance.now() - t0);
+    addLog(method, path, status, ms, body, data);
+    return { status, data, ms };
+  }
+  function addLog(method, path, status, ms, req, res) {
+    const el = document.createElement("div");
+    el.className = "logitem";
+    const cls = status >= 200 && status < 300 ? "ok" : status === 409 ? "warn" : "bad";
+    el.innerHTML = `<span class="${cls}">${status || "ERR"}</span> ${method} ${esc(path)} · ${ms} ms`;
+    if (req !== undefined) el.appendChild(pre("request", req));
+    el.appendChild(pre("response", res));
+    $("log").prepend(el);
+    $("logCount").textContent = ++logN;
+  }
+  function pre(label, obj) {
+    const p = document.createElement("pre");
+    p.textContent = label + ": " + (typeof obj === "string" ? obj : JSON.stringify(obj, null, 2));
+    return p;
+  }
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // ---------- header ----------
+  async function health() {
+    const pill = $("health");
+    pill.textContent = "checking…"; pill.className = "pill";
+    const r = await call("GET", "/v1/healthz");
+    if (r.status === 200 && r.data && r.data.status === "ok") {
+      const c = r.data.contexts_loaded || {};
+      pill.textContent = `healthy · up ${r.data.uptime_seconds}s · ctx ${SCOPES.map((s) => c[s] ?? 0).join("/")}`;
+      pill.title = "contexts loaded: category/merchant/customer/trigger";
+      pill.className = "pill ok";
+    } else {
+      pill.textContent = r.status ? `unhealthy (${r.status})` : "unreachable";
+      pill.className = "pill bad";
+    }
+    const m = await call("GET", "/v1/metadata");
+    if (m.status === 200 && m.data && m.data.team_name) {
+      $("meta").hidden = false;
+      $("meta").textContent = `${m.data.team_name} · v${m.data.version}`;
+      $("meta").title = `${m.data.model}\n${m.data.approach}`;
+    }
+  }
+  $("btnHealth").onclick = health;
+  $("btnTeardown").onclick = async () => {
+    if (!confirm("Teardown wipes EVERY context and conversation stored on this bot, including any a judge run has pushed. Continue?")) return;
+    await call("POST", "/v1/teardown");
+    convs.clear(); renderConvSelect(); renderChat(); pushState = {}; renderTabs();
+    health();
+  };
+
+  // ---------- scenario ----------
+  async function loadSeed() {
+    const r = await call("GET", "/bot/dataset");
+    if (r.status !== 200 || !r.data || !Array.isArray(r.data.triggers)) {
+      $("scenario").innerHTML = "<option>Seed data unavailable: edit the JSON by hand</option>";
+      editors = { category: "{}", merchant: "{}", customer: null, trigger: "{}" };
+      renderTabs(); return;
+    }
+    seed = r.data;
+    const mName = (id) => (seed.merchants.find((m) => m.merchant_id === id) || {}).identity?.name || id;
+    $("scenario").innerHTML = seed.triggers.map((t, i) =>
+      `<option value="${i}">${esc(t.kind)} · ${esc(mName(t.merchant_id))}${t.customer_id ? " · customer" : ""} (urgency ${t.urgency ?? "?"})</option>`).join("");
+    pickScenario(0);
+  }
+  const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
+  function pickScenario(i) {
+    newTag();                                        // fresh tag per load, so a re-run is never suppressed
+    const t = clone(seed.triggers[i]);
+    const m = clone(seed.merchants.find((x) => x.merchant_id === t.merchant_id)) || { merchant_id: t.merchant_id };
+    const cat = clone(seed.categories.find((c) => c.slug === m.category_slug)) || { slug: m.category_slug };
+    const cu = t.customer_id ? clone(seed.customers.find((c) => c.customer_id === t.customer_id)) || { customer_id: t.customer_id } : null;
+    if ($("sandbox").checked) {
+      const p = (s) => (s ? `${TAG}_${s}` : s);
+      m.merchant_id = p(m.merchant_id);
+      m.category_slug = p(m.category_slug);           // category context id; payload.slug keeps the real slug
+      t.id = p(t.id);
+      t.merchant_id = m.merchant_id;
+      if (t.payload && t.payload.merchant_id) t.payload.merchant_id = m.merchant_id;
+      if (cu) {
+        cu.customer_id = p(cu.customer_id); cu.merchant_id = m.merchant_id; t.customer_id = cu.customer_id;
+        if (t.payload && t.payload.customer_id) t.payload.customer_id = cu.customer_id;
+      }
+      if (t.suppression_key) t.suppression_key = `${TAG}:${t.suppression_key}`;
+    }
+    const j = (o) => JSON.stringify(o, null, 2);
+    editors = { category: j(cat), merchant: j(m), customer: cu ? j(cu) : null, trigger: j(t) };
+    pushState = {};
+    $("trigIds").value = t.id || "";
+    renderTabs();
+  }
+  $("scenario").onchange = (e) => seed && pickScenario(+e.target.value);
+  $("sandbox").onchange = () => seed && pickScenario(+$("scenario").value);
+
+  function renderTabs() {
+    $("tabs").innerHTML = "";
+    for (const s of SCOPES) {
+      if (editors[s] == null) continue;
+      const b = document.createElement("button");
+      b.className = s === activeTab ? "on" : "";
+      const st = pushState[s] === "ok" ? '<span class="st ok">✓</span>' : pushState[s] === "err" ? '<span class="st bad">✗</span>' : "";
+      b.innerHTML = s + st;
+      b.onclick = () => { saveEditor(); activeTab = s; renderTabs(); };
+      $("tabs").appendChild(b);
+    }
+    if (editors[activeTab] == null) activeTab = "trigger";
+    $("editor").value = editors[activeTab] ?? "";
+  }
+  function saveEditor() { if (editors[activeTab] != null) editors[activeTab] = $("editor").value; }
+
+  function contextIdFor(scope, payload, all) {
+    if (scope === "category") return (all.merchant && all.merchant.category_slug) || payload.slug;
+    if (scope === "merchant") return payload.merchant_id;
+    if (scope === "customer") return payload.customer_id;
+    return payload.id;
+  }
+  async function push(scopes) {
+    saveEditor();
+    const parsed = {};
+    for (const s of SCOPES) {
+      if (editors[s] == null) continue;
+      try { parsed[s] = JSON.parse(editors[s]); }
+      catch (e) { $("pushResults").innerHTML = `<div class="bad">${s}: invalid JSON (${esc(e.message)})</div>`; return false; }
+    }
+    $("pushResults").innerHTML = "";
+    let allOk = true;
+    for (const s of scopes) {
+      if (!parsed[s]) continue;
+      const cid = contextIdFor(s, parsed[s], parsed);
+      const body = { scope: s, context_id: cid, version: Date.now(), payload: parsed[s], delivered_at: new Date().toISOString() };
+      const r = await call("POST", "/v1/context", body);
+      const ok = r.status === 200 && r.data && r.data.accepted;
+      pushState[s] = ok ? "ok" : "err";
+      allOk = allOk && ok;
+      const why = ok ? r.data.ack_id : `${r.data?.reason || r.data?.network_error || "error"} ${r.data?.details || ""}`;
+      $("pushResults").insertAdjacentHTML("beforeend",
+        `<div class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"} ${s} <b>${esc(cid)}</b> → ${r.status} ${esc(why)}</div>`);
+    }
+    renderTabs();
+    return allOk;
+  }
+  $("btnPush").onclick = async () => { $("btnPush").disabled = true; await push(SCOPES); $("btnPush").disabled = false; health(); };
+  $("btnPushOne").onclick = () => push([activeTab]);
+
+  // ---------- tick ----------
+  function setNowDefault() {
+    const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    $("now").value = d.toISOString().slice(0, 19);
+  }
+  $("btnTick").onclick = async () => {
+    const ids = $("trigIds").value.split(",").map((x) => x.trim()).filter(Boolean);
+    const now = $("now").value ? new Date($("now").value).toISOString() : new Date().toISOString();
+    $("btnTick").disabled = true;
+    const r = await call("POST", "/v1/tick", { now, available_triggers: ids });
+    $("btnTick").disabled = false;
+    const out = $("tickOut");
+    const actions = (r.data && r.data.actions) || [];
+    if (r.status !== 200) { out.innerHTML = `<p class="bad">Tick failed (${r.status}). See the request log.</p>`; return; }
+    if (!actions.length) {
+      out.innerHTML = `<p class="note">No actions (${r.ms} ms). Common reasons: contexts not pushed, the trigger's suppression key was already used in an earlier tick (re-select the scenario to get fresh sandbox ids), the target is in a wait back-off, or it opted out.</p>`;
+      return;
+    }
+    out.innerHTML = `<p class="note ok">${actions.length} action(s) in ${r.ms} ms</p>`;
+    for (const a of actions) {
+      const el = document.createElement("div");
+      el.className = "action";
+      el.innerHTML = `<div class="meta">${esc(a.send_as)} → ${esc(a.customer_id || a.merchant_id)} · template <b>${esc(a.template_name)}</b> · cta ${esc(a.cta)}</div>
+        <div class="body">${esc(a.body)}</div><div class="why">${esc(a.rationale)}</div>
+        <div class="row" style="margin:8px 0 0"><button>Open in chat →</button></div>`;
+      el.querySelector("button").onclick = () => selectConv(a.conversation_id);
+      out.appendChild(el);
+      convs.set(a.conversation_id, {
+        merchant_id: a.merchant_id, customer_id: a.customer_id, ended: false,
+        turns: [{ kind: "vera", body: a.body, why: a.rationale, extra: `${a.template_name} · cta ${a.cta}` }],
+      });
+    }
+    renderConvSelect();
+    selectConv(actions[0].conversation_id);
+  };
+
+  // ---------- conversation ----------
+  function renderConvSelect() {
+    const sel = $("conv"), cur = sel.value;
+    sel.innerHTML = convs.size ? "" : '<option value="">No conversations yet</option>';
+    for (const [id, c] of convs) {
+      sel.insertAdjacentHTML("beforeend", `<option value="${esc(id)}">${esc(id)}${c.ended ? " (ended)" : ""}</option>`);
+    }
+    if (convs.has(cur)) sel.value = cur;
+  }
+  function selectConv(id) {
+    $("conv").value = id;
+    const c = convs.get(id);
+    if (c) $("fromRole").value = c.customer_id ? "customer" : "merchant";
+    renderChat();
+  }
+  $("conv").onchange = () => selectConv($("conv").value);
+  $("btnNewConv").onclick = () => {
+    let merchant_id = null;
+    try { merchant_id = JSON.parse(editors.merchant || "{}").merchant_id || null; } catch {}
+    const id = `conv_${TAG || newTag()}_${Date.now().toString(36)}`;
+    convs.set(id, { merchant_id, customer_id: null, ended: false, turns: [] });
+    renderConvSelect(); selectConv(id);
+  };
+
+  function renderChat() {
+    const box = $("chat"), c = convs.get($("conv").value);
+    box.innerHTML = "";
+    if (!c) { box.innerHTML = '<div class="empty">Run a tick to start a conversation,<br>or click “New blank” to chat directly.</div>'; renderChips(); return; }
+    if (!c.turns.length) box.innerHTML = '<div class="empty">Blank conversation. Send a first message as the merchant.</div>';
+    for (const t of c.turns) {
+      if (t.kind === "sys") { box.insertAdjacentHTML("beforeend", `<div class="sys ${t.cls || ""}">${esc(t.body)}</div>`); continue; }
+      const vera = t.kind === "vera";
+      box.insertAdjacentHTML("beforeend", `<div class="bubble ${vera ? "vera" : "them"}">`
+        + `<div class="who">${vera ? "Vera" + (t.extra ? " · " + esc(t.extra) : "") : esc(t.role)}</div>${esc(t.body)}`
+        + `${t.why ? `<div class="why">${esc(t.why)}</div>` : ""}</div>`);
+    }
+    box.scrollTop = box.scrollHeight;
+    renderChips();
+  }
+  function renderChips() {
+    $("chips").innerHTML = "";
+    for (const q of QUICK) {
+      const b = document.createElement("button");
+      b.textContent = q;
+      b.onclick = () => { $("msg").value = q; send(); };
+      $("chips").appendChild(b);
+    }
+  }
+  function fmtWait(s) {
+    if (s >= 86400) return `${+(s / 86400).toFixed(1)} day(s)`;
+    if (s >= 3600) return `${+(s / 3600).toFixed(1)} h`;
+    if (s >= 60) return `${Math.round(s / 60)} min`;
+    return `${s} s`;
+  }
+  async function send() {
+    const msg = $("msg").value.trim();
+    if (!msg) return;
+    let id = $("conv").value;
+    if (!convs.has(id)) { $("btnNewConv").click(); id = $("conv").value; }
+    const c = convs.get(id);
+    const role = $("fromRole").value;
+    c.turns.push({ kind: "them", role, body: msg });
+    $("msg").value = ""; renderChat();
+    const body = {
+      conversation_id: id, merchant_id: c.merchant_id, customer_id: c.customer_id, from_role: role, message: msg,
+      received_at: new Date().toISOString(), turn_number: c.turns.filter((t) => t.kind !== "sys").length,
+    };
+    $("btnSend").disabled = true;
+    const r = await call("POST", "/v1/reply", body);
+    $("btnSend").disabled = false;
+    const d = r.data || {};
+    if (r.status !== 200) c.turns.push({ kind: "sys", cls: "bad", body: `reply failed (${r.status}): ${d.rationale || d.network_error || ""}` });
+    else if (d.action === "send") c.turns.push({ kind: "vera", body: d.body, why: d.rationale, extra: d.cta ? `cta ${d.cta}` : "" });
+    else if (d.action === "wait") c.turns.push({ kind: "sys", cls: "warn", body: `⏸ wait ${fmtWait(d.wait_seconds || 0)} · ${d.rationale || ""}` });
+    else if (d.action === "end") { c.ended = true; c.turns.push({ kind: "sys", cls: "bad", body: `■ end · ${d.rationale || ""}` }); renderConvSelect(); }
+    else c.turns.push({ kind: "sys", body: `unexpected response: ${JSON.stringify(d)}` });
+    renderChat();
+  }
+  $("btnSend").onclick = send;
+  $("msg").addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+
+  // ---------- init ----------
+  $("base").value = location.protocol.startsWith("http") ? location.origin : "https://magicpin-bot-v3kz.onrender.com";
+  setNowDefault();
+  renderChips();
+  health();
+  loadSeed();
+})();
+</script>
+</body>
+</html>
