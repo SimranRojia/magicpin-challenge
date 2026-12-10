@@ -1349,11 +1349,26 @@ def compose(category: dict, merchant: dict, trigger: dict, customer: Optional[di
 # next step (used by conversation_handlers once the merchant says yes)
 # --------------------------------------------------------------------------- #
 
+def service_post(ctx: Ctx, service: str) -> tuple[str, str]:
+    """Google post about a service the merchant named. Price only if the merchant runs a matching offer."""
+    words = [w for w in re.findall(r"[a-z]{4,}", service.lower())]
+    own = next((o["title"] for o in ctx.offers_active if any(w in o["title"].lower() for w in words)), None)
+    cat = next((o["title"] for o in ctx.catalog if any(w in o.get("title", "").lower() for w in words)), None)
+    loc = f", {ctx.locality}" if ctx.locality else ""
+    pos = ctx.pos_review()
+    proof = f" {pos['occurrences_30d']} reviews this month praise our {human(pos['theme'])}." if pos else ""
+    svc = service[0].upper() + service[1:]
+    post = f"\"{own or svc} at {ctx.name}{loc}.{proof} Walk in or call to book.\""
+    note = "" if own or not cat else ctx.L(f"(No price added. If you want one, the usual listing in your category is '{cat}'.) ",
+                                           f"(Price nahi daala. Chahein toh category ka usual listing '{cat}' hai.) ")
+    return post, note
+
+
 def _gbp_post(ctx: Ctx, angle: str = "") -> str:
     offer = ctx.offer_line()
     loc = f" in {ctx.locality}" if ctx.locality else ""
     pos = ctx.pos_review()
-    proof = f" Our customers say: \"{pos['common_quote']}\"." if pos and pos.get("common_quote") else ""
+    proof = f" {pos['occurrences_30d']} reviews this month praise our {human(pos['theme'])}." if pos else ""
     ang = f"{angle} " if angle else ""
     return f"\"{ang}{offer} at {ctx.name}{loc}.{proof} Walk in or call to book.\""
 
@@ -1368,8 +1383,9 @@ def next_step(ctx: Ctx) -> tuple[str, str]:
         if item:
             pts = _sentences(item.get("summary", ""))[:3]
             pc = next((x for x in ctx.cat.get("patient_content_library") or []), None)
-            draft = (f"\"Quick update from {ctx.name}: new research ({item.get('source')}) suggests "
-                     f"{_strip_end(item.get('actionable') or item.get('title')).lower()}. Ask us at your next visit whether this applies to you.\"")
+            draft = (f"\"Quick update from {ctx.name}: new research ({item.get('source')}) on "
+                     f"{_strip_end(item.get('title'))[0].lower() + _strip_end(item.get('title'))[1:]}. "
+                     "Not sure if it applies to you? Ask us at your next visit.\"")
             body = (f"{done}. Abstract in brief ({item.get('source')}):\n" + "\n".join(f"• {x}" for x in pts)
                     + f"\n\nPatient WhatsApp draft:\n{draft}\n"
                     + ("Reply CONFIRM and I'll queue it for your patient list." if not hi else "CONFIRM bhejiye, main patient list ke liye queue kar deti hoon."))
@@ -1403,9 +1419,10 @@ def next_step(ctx: Ctx) -> tuple[str, str]:
                 "Replacement steps: pull the batches, log return to distributor, swap at counter or on delivery. "
                 "Reply CONFIRM to send the note to the filtered list."), "binary_confirm_cancel"
     if k == "active_planning_intent":
-        return (f"{done}. Turning the draft into a Google post for {ctx.name} and a WhatsApp for your regulars:\n"
-                f"{_gbp_post(ctx, human(ctx.p.get('intent_topic', '')).capitalize() + ':')}\n"
-                "Reply CONFIRM to publish tomorrow 10am."), "binary_confirm_cancel"
+        lines = [l.lstrip("• ").strip() for l in _planning_draft(ctx, str(ctx.p.get("intent_topic") or "")).splitlines()]
+        post = f"\"New at {ctx.name}: {human(ctx.p.get('intent_topic', ''))}. " + "; ".join(lines[1:3]) + ". Message us to book.\""
+        return (f"{done}. Google post + WhatsApp copy for your regulars:\n{post}\n"
+                "Reply CONFIRM and it goes live tomorrow 10am."), "binary_confirm_cancel"
     if k == "curious_ask_due":
         return (f"Noted, thank you! Drafting your Google post now:\n{_gbp_post(ctx)}\n"
                 "Reply CONFIRM to publish, or send edits."), "binary_confirm_cancel"

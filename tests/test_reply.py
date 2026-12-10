@@ -99,5 +99,13 @@ def test_never_repeats_a_body_in_a_conversation():
     assert len(bodies) == len(set(bodies)), bodies
 
 
+def test_short_repeated_replies_are_not_auto_replies():
+    c = client()
+    push_all(c)
+    for i, msg in enumerate(["Confirm", "CONFIRM", "confirm"], start=1):
+        out = reply(c, f"conv_short_{i}", msg, 2)
+        assert out["action"] == "send", (msg, out)
+
+
 if __name__ == "__main__":
     run_module(globals())

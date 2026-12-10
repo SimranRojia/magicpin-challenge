@@ -295,6 +295,10 @@ async def reply(request: Request):
         inbound = store.inbound_by_target.setdefault(target, [])
         inbound.append(norm)
         repeat_count = inbound.count(norm) if norm else 0
+        # Short replies ("yes", "ok", "CONFIRM") repeat naturally; only longer identical texts count as canned.
+        canned_length = len(norm) >= 25 or len(norm.split()) >= 5
+        if not canned_length:
+            repeat_count = 0
 
         merchant = store.get("merchant", conv["merchant_id"]) or {}
         state = {
@@ -309,7 +313,7 @@ async def reply(request: Request):
             "turns": [{"from": t["from"], "body": t["body"]} for t in conv["turns"]],
             "from_role": from_role,
             "turn_number": body.get("turn_number"),
-            "same_inbound_repeat_count": repeat_count,
+            "same_inbound_repeat_count": repeat_count,  # 0 for short texts (< 25 chars and < 5 words)
         }
         out = flow_bridge.respond(state, message)
 
