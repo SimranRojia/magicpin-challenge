@@ -26,7 +26,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pathlib import Path
 
 import flow_bridge
@@ -361,6 +361,11 @@ def teardown():
 _HERE = Path(__file__).resolve().parent
 _UI_FILE = _HERE / "static" / "bot.html"
 _DATASET = _HERE / "dataset"
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/bot")
 
 
 @app.get("/bot", include_in_schema=False)
